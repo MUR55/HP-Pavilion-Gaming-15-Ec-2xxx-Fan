@@ -1,0 +1,6 @@
+HP interface: True
+10 result=0 00-00-00-00
+26 result=0 00-00-00-00
+2D result=0 19-00-00-00
+23 result=0 00-00-00-00
+

@@ -1,0 +1,6 @@
+CPU sensor: 66 C
+1 visible=True CPU=67
+2 visible=False CPU=70
+3 visible=True CPU=76
+4 visible=False CPU=76
+PASS tray minimize, restore, close, live temperature, exit

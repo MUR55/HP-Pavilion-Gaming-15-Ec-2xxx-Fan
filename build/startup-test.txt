@@ -1,0 +1,4 @@
+1 visible=False CPU=76 °C
+2 visible=True CPU=75 °C
+3 visible=False CPU=72 °C
+PASS

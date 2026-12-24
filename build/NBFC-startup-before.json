@@ -1,0 +1,10 @@
+{
+  "ClientRunValue": "\"C:\\Program Files (x86)\\NoteBook FanControl\\NoteBookFanControl.exe\" -tray",
+  "ClientRunKey": "HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Run",
+  "ClientValueName": "NBFC-ClientApplication",
+  "Service": "NbfcService",
+  "ServiceStart": "Auto",
+  "Driver": "WinRing0_1_2_0",
+  "DriverPath": "\\??\\C:\\Program Files (x86)\\NoteBook FanControl\\WinRing0x64.sys",
+  "DriverStart": "System"
+}

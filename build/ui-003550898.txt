@@ -1,0 +1,9 @@
+1 Salt okunur %61 %53 Fan hızlarını BIOS ayarlıyor. Uygulama yalnızca hızları okuyor.
+2 Tam hız %61 %59 İki fan da tam hıza ayarlandı. Pencereyi kapatınca kontrol BIOS’a döner.
+3 Tam hız %67 %65 İki fan da tam hıza ayarlandı. Pencereyi kapatınca kontrol BIOS’a döner.
+4 Tam hız %72 %71 İki fan da tam hıza ayarlandı. Pencereyi kapatınca kontrol BIOS’a döner.
+5 Salt okunur %78 %71 Fan hızlarını BIOS ayarlıyor. Uygulama yalnızca hızları okuyor.
+6 Salt okunur %72 %71 Fan hızlarını BIOS ayarlıyor. Uygulama yalnızca hızları okuyor.
+7 Tam hız %67 %65 İki fan da tam hıza ayarlandı. Pencereyi kapatınca kontrol BIOS’a döner.
+8 Tam hız %72 %71 İki fan da tam hıza ayarlandı. Pencereyi kapatınca kontrol BIOS’a döner.
+Closed CPU=14 GPU=12 target=255/255

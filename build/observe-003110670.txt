@@ -1,0 +1,8 @@
+Before CPU=11 GPU=9 target=255/255
+System.TimeoutException: Fan denetleyicisi zamanında yanıt vermedi.
+   at Pavilion.Fans.Wait(Byte mask, Byte bits)
+   at Pavilion.Fans.ReadByte(Byte address)
+   at Pavilion.Fans.<>c__DisplayClass1.<Read>b__0()
+   at Pavilion.Fans.Locked(Action work)
+   at Pavilion.Fans.Read()
+   at Pavilion.Probe.Main(String[] args)
