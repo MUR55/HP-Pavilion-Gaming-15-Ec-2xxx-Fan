@@ -96,9 +96,21 @@ namespace Pavilion {
             f.s=new Sample(17,16,255,255);
             Delayed(()=>c.Poll());
             Check(c.Running && f.resets==2);
-            ms+=5000;
-            Throws(()=>c.Poll());
+            ms+=2600;
+            c.Poll();
+            Check(c.Running && !c.Retrying && f.writes==sent+2);
+            c.Release();
             Check(!c.Running && !c.NeedsReset && f.resets==3);
+            var game=new GameMode();
+            Check(game.Transition(true,false)==true);
+            Check(game.Transition(true,true)==null);
+            Check(game.Transition(false,true)==false);
+            Check(game.Transition(true,true)==null && game.Transition(false,true)==null);
+            Check(game.Transition(true,false)==true);
+            game.Manual();
+            Check(game.Transition(true,false)==null && game.Transition(false,false)==null);
+            Check(Options.ParseGames("cs2.exe, CS2, SquadGame-Win64-Shipping").Length==2);
+            Console.WriteLine("PASS second BIOS restore within timeout, game start, exit and manual override");
             Console.WriteLine("PASS intermittent timeout, no redundant writes, manual release during retry, five-second cutoff, target mismatch");
         }
         [STAThread] static void Main() {

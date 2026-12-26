@@ -1,41 +1,39 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Threading;
 using System.Diagnostics;
+using System.Collections.Generic;
 
 namespace Pavilion {
-    // Reads are side-effect free in monitor mode. Never restore unless this process
-    // attempted an override: even an initial failed write could affect one fan.
     internal sealed class Control {
         readonly IFans fans;
         readonly Func<long> now;
-        long firstDelay;
-        long nextRestore;
+        readonly Action<string> log;
+        readonly Queue<long> restores=new Queue<long>();
+        const int RetryWindow=5000, RestoreSpacing=2500;
+        long firstDelay, nextRestore;
         bool confirmed;
         internal bool Retrying { get; private set; }
         internal bool NeedsReset { get; private set; }
         internal bool Running { get; private set; }
-        internal Control(IFans fans, Func<long> milliseconds=null) {
+        internal Control(IFans fans, Func<long> milliseconds=null, Action<string> logger=null) {
             this.fans=fans;
             var clock=Stopwatch.StartNew();
             now=milliseconds ?? (()=>clock.ElapsedMilliseconds);
+            log=logger ?? delegate {};
         }
-        internal Sample Observe() {
-            // The profile scales the tachometers for display. Only the separate
-            // target registers establish whether the override is still active.
-            return fans.Read();
-        }
+        internal Sample Observe() { return fans.Read(); }
         internal Sample Start() {
             if(NeedsReset) throw new InvalidOperationException();
             var before=Observe();
             if(before.Cpu==255 || before.Gpu==255)
                 throw new IOException("Fan sensörü yanıt vermedi. Tam hız uygulanmadı.");
             if(before.CpuTarget!=255 || before.GpuTarget!=255)
-                throw new IOException("Mevcut fan ayarı BIOS denetimiyle eşleşmiyor. Tam hız uygulanmadı.");
+                throw new IOException("Fan ayarı BIOS denetimiyle eşleşmiyor. Tam hız uygulanmadı.");
             NeedsReset=true;
             confirmed=false;
             nextRestore=0;
-            // A failed write might leave just one fan overridden. Never retry it blindly.
+            restores.Clear();
             try { fans.Max(); } catch { Release(); throw; }
             Running=true;
             return Poll();
@@ -47,27 +45,39 @@ namespace Pavilion {
             return (s.CpuTarget==100 || s.CpuTarget==255) &&
                    (s.GpuTarget==94 || s.GpuTarget==255);
         }
+        bool CanRestore(Sample previous,Sample current) {
+            if(!confirmed || now()<nextRestore || !KnownTargets(current)) return false;
+            if(previous.CpuTarget!=current.CpuTarget || previous.GpuTarget!=current.GpuTarget) return false;
+            if(current.Cpu==255 || current.Gpu==255) return false;
+            // Bound repeated overrides if firmware keeps taking control.
+            while(restores.Count>0 && now()-restores.Peek()>=30000) restores.Dequeue();
+            return restores.Count<3;
+        }
         Sample ReadTargets() {
             Sample sample=Observe();
             if(!Running) return sample;
-            // EC reads can overlap a firmware update. Confirm a change before acting.
-            for(int i=0;i<2 && !IsMax(sample);i++) {
+            if(!IsMax(sample)) {
+                if(!Retrying) log("Hedef değişti · "+sample);
                 Thread.Sleep(70);
-                var previous=sample;
-                sample=Observe();
-                if(i==1 && !IsMax(sample) && confirmed && now()>=nextRestore &&
-                   KnownTargets(previous) && KnownTargets(sample) &&
-                   previous.CpuTarget==sample.CpuTarget && previous.GpuTarget==sample.GpuTarget &&
-                   sample.Cpu!=255 && sample.Gpu!=255) {
-                    nextRestore=now()+10000;
-                    try { fans.Max(); }
-                    catch(TimeoutException e) { throw new IOException("Tam hız komutu tamamlanamadı.",e); }
-                    Thread.Sleep(50);
+                var previous=Observe();
+                if(IsMax(previous)) sample=previous;
+                else {
+                    Thread.Sleep(70);
                     sample=Observe();
+                    if(!IsMax(sample) && CanRestore(previous,sample)) {
+                        restores.Enqueue(now());
+                        nextRestore=now()+RestoreSpacing;
+                        log("Tam hız yeniden isteniyor · "+sample);
+                        try { fans.Max(); }
+                        catch(TimeoutException e) { throw new IOException("Tam hız komutu tamamlanamadı.",e); }
+                        Thread.Sleep(50);
+                        sample=Observe();
+                        log("Komut sonrası · "+sample);
+                    }
                 }
             }
             if(!IsMax(sample)) {
-                string message=String.Format("Tam hız doğrulanamadı (CPU {0}, GPU {1}).",sample.CpuTarget,sample.GpuTarget);
+                string message="Tam hız doğrulanamadı · "+sample;
                 if(!confirmed) throw new IOException(message);
                 throw new TimeoutException(message);
             }
@@ -77,28 +87,29 @@ namespace Pavilion {
         internal Sample Poll() {
             if(NeedsReset && !Running) return Release();
             try {
-                Sample s;
-                try { s=ReadTargets(); }
-                catch(TimeoutException e) {
-                    if(!Retrying) { firstDelay=now(); Retrying=true; }
-                    if(now()-firstDelay < 5000) throw;
-                    Retrying=false;
-                    throw new IOException(Running
-                        ? e.Message+" 5 saniye boyunca doğrulanamadı. Kontrol BIOS’a döndü."
-                        : "Fan yanıtı 5 saniye boyunca alınamadı. Yeniden dene.",e);
-                }
+                Sample s=ReadTargets();
+                if(Retrying) log("Okuma düzeldi · "+s);
                 Retrying=false;
                 return s;
-            } catch(TimeoutException) {
-                // No writes during the grace period. The UI schedules the next read.
+            } catch(TimeoutException e) {
+                if(!Retrying) {
+                    firstDelay=now();
+                    Retrying=true;
+                    log("Yeniden deneniyor · "+e.Message);
+                }
+                if(now()-firstDelay<RetryWindow) throw;
+                Retrying=false;
+                if(NeedsReset) Release();
+                throw new IOException("5 saniyelik doğrulama süresi doldu. "+e.Message,e);
+            } catch {
+                Retrying=false;
+                if(NeedsReset) Release();
                 throw;
-            } catch { Retrying=false; if(NeedsReset) Release(); throw; }
+            }
         }
-        // Explicit user action only. A forced process exit can leave max set.
         internal Sample Recover() {
             var s=Observe();
-            if(s.CpuTarget!=100 || s.GpuTarget!=94)
-                throw new IOException("Tam hız ayarı değişti. Fanlara komut gönderilmedi.");
+            if(!IsMax(s)) throw new IOException("Tam hız ayarı değişti. Fanlara komut gönderilmedi.");
             NeedsReset=true;
             return Release();
         }
@@ -113,9 +124,11 @@ namespace Pavilion {
                     Sample s=fans.Read();
                     if(s.CpuTarget==255 && s.GpuTarget==255) {
                         NeedsReset=false;
+                        log("BIOS kontrolü doğrulandı · "+s);
                         return s;
                     }
-                } catch (Exception) { }
+                    log("BIOS dönüşü bekleniyor · "+s);
+                } catch(Exception e) { log("BIOS dönüş hatası · "+e.Message); }
                 Thread.Sleep(100);
             }
             throw new IOException("BIOS’a dönüş doğrulanamadı. Salt okunur seçeneğini tekrar dene veya bilgisayarı yeniden başlat.");

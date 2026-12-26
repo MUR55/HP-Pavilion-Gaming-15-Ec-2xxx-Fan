@@ -59,6 +59,7 @@
       </Border>
     </DockPanel>
     <TextBlock Text="HP Pavilion Gaming 15   ·   88DF" Foreground="#A0ADBF" FontSize="13" Margin="0,3,0,20"/>
+    <StackPanel x:Name="Dashboard">
     <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="17,12">
       <DockPanel LastChildFill="False">
         <TextBlock Text="CPU sıcaklığı" Style="{StaticResource Label}" VerticalAlignment="Center"/>
@@ -95,5 +96,35 @@
     </UniformGrid>
     <TextBlock x:Name="Hint" Foreground="#AEBBCD" Margin="0,12,0,0" FontSize="13" LineHeight="19" MinHeight="38" TextWrapping="Wrap"/>
     <Button x:Name="Action" Height="37" Margin="0,12,0,0" Visibility="Collapsed"/>
+    <Border Style="{StaticResource Card}" Padding="14,11" Margin="0,9,0,0">
+      <DockPanel>
+        <CheckBox DockPanel.Dock="Right" x:Name="Gaming" VerticalAlignment="Center" Foreground="#55E7BF" Cursor="Hand" FontSize="14" Content="Etkin"/>
+        <StackPanel>
+          <TextBlock Text="Oyun modu" Style="{StaticResource Label}"/>
+          <TextBlock x:Name="GameStatus" Text="Seçili oyunlarda otomatik tam hız" Foreground="#AEBBCD" FontSize="12" Margin="0,3,0,0"/>
+        </StackPanel>
+      </DockPanel>
+    </Border>
+    </StackPanel>
+    <StackPanel x:Name="Preferences" Visibility="Collapsed">
+      <TextBlock Style="{StaticResource Label}" Text="Oyun dosyaları"/>
+      <TextBox x:Name="GameNames" Padding="10,8" Margin="0,8,0,6" TextWrapping="Wrap" MaxHeight="84" VerticalScrollBarVisibility="Auto" Background="#1D252E" Foreground="White" CaretBrush="White" BorderBrush="#415366" FontSize="14"/>
+      <TextBlock Text="İşlem adlarını virgülle ayır. Son oyun kapanınca kontrol BIOS’a döner." TextWrapping="Wrap" Foreground="#AEBBCD" FontSize="13"/>
+      <TextBlock Text="Başlangıç" Style="{StaticResource Label}" Margin="0,22,0,12"/>
+      <CheckBox x:Name="Login" Foreground="White" FontSize="14" Content="Windows oturumu açılınca tepside başlat"/>
+      <CheckBox x:Name="StartFull" Foreground="White" FontSize="14" Content="Uygulama açıldığında tam hızı seç" Margin="0,14,0,18"/>
+      <Button x:Name="Save" Content="Ayarları kaydet" Background="#55E7BF" Foreground="#101B21"/>
+      <TextBlock x:Name="SaveResult" Foreground="#FFCA80" Margin="0,8,0,0" TextWrapping="Wrap"/>
+    </StackPanel>
+    <StackPanel x:Name="History" Visibility="Collapsed">
+      <TextBlock Text="Hata ve olay kayıtları" Style="{StaticResource Label}"/>
+      <TextBlock Text="Son 120 olay · En yeni kayıt üstte" Foreground="#AEBBCD" Margin="0,4,0,12"/>
+      <TextBox x:Name="Records" Height="264" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" FontFamily="Consolas" FontSize="13" Padding="9" Background="#191F27" BorderBrush="#29313C" Foreground="#E8EFF7"/>
+      <Button x:Name="Copy" Content="Kayıtları kopyala" Margin="0,10,0,0" Height="36"/>
+    </StackPanel>
+    <UniformGrid Columns="2" Margin="0,14,0,0">
+      <Button x:Name="SettingsButton" Height="37" Margin="0,0,6,0" Content="Ayarlar"/>
+      <Button x:Name="LogsButton" Height="37" Margin="6,0,0,0" Content="Hata kayıtları"/>
+    </UniformGrid>
   </StackPanel>
 </Window>

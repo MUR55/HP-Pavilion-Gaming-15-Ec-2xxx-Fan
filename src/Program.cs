@@ -16,7 +16,7 @@ using Microsoft.Win32;
 using System.ComponentModel;
 
 namespace Pavilion {
-    internal sealed class Panel {
+    internal sealed partial class Panel {
         internal readonly Window Window;
         readonly Button monitor, max, action;
         readonly TextBlock cpu, gpu, hint, status, cpuTemperature;
@@ -50,8 +50,9 @@ namespace Pavilion {
             Window.SourceInitialized+=delegate {
                 int darkMode=1; DwmSetWindowAttribute(new WindowInteropHelper(Window).Handle,20,ref darkMode,4);
             };
-            monitor.Click+=delegate { Change(false); };
-            max.Click+=delegate { Change(true); };
+            SetupFeatures();
+            monitor.Click+=delegate { Manual(false); };
+            max.Click+=delegate { Manual(true); };
             action.Click+=delegate {
                 if(recover) {
                     try { Render(control.Recover(),false); timer.Start(); }
@@ -136,6 +137,7 @@ namespace Pavilion {
                 "Farklı bir fan ayarı algılandı. Tam hız için önce diğer fan kontrolünü kapat.";
         }
         void Error(Exception ex) {
+            Events.Add(status.Text+" · "+cpuTemperature.Text+" · "+ex.Message);
             if(ex is System.TimeoutException && control!=null && control.Retrying) {
                 status.Text="Yeniden okunuyor"; dot.Fill=warning;
                 Value(cpuBar,cpu,-1,mint); Value(gpuBar,gpu,-1,blue);
@@ -174,14 +176,20 @@ namespace Pavilion {
                 conflict=Machine.Conflict();
                 if(conflict) { Error(new IOException()); return; }
                 fans=new Fans();
-                control=new Control(fans);
+                game.Reset();
+                control=new Control(fans,null,Events.Add);
                 Render(control.Poll(),false);
                 timer.Start();
             } catch(Exception e) { Error(e); }
         }
         void Change(bool full) {
             if(control==null || (full && control.Running)) return;
-            try { Render(full?control.Start():control.Release(),full);timer.Start(); }
+            try {
+                var result=full?control.Start():control.Release();
+                Events.Add((full?"Tam hız":"Salt okunur")+" · "+result);
+                Render(result,full);
+                timer.Start();
+            }
             catch(Exception e) { Error(e); }
         }
         void Tick() {
@@ -203,13 +211,15 @@ namespace Pavilion {
         }
         internal void Run(Application app) {
             app.ShutdownMode=ShutdownMode.OnExplicitShutdown;
+            Events.Add("Pavilion Fan başlatıldı.");
             try {
                 Connect();
-                tray=new TemperatureTray(ShowWindow,()=>Change(false),()=>Change(true),Exit);
+                tray=new TemperatureTray(ShowWindow,()=>Manual(false),()=>Manual(true),Exit);
                 trayTimer.Interval=TimeSpan.FromSeconds(2);
-                trayTimer.Tick+=delegate { UpdateTray(); };
+                trayTimer.Tick+=delegate { UpdateTray(); CheckGame(); };
                 UpdateTray();
                 trayTimer.Start();
+                CheckGame();
                 SystemEvents.PowerModeChanged+=Power;
                 app.SessionEnding+=delegate {exiting=true;ReturnToBios();};
                 app.DispatcherUnhandledException+=delegate {ReturnToBios();};
